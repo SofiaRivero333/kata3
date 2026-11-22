@@ -1,6 +1,5 @@
 # Kata 3: transformación y serialización de usuarios a JSON
 
-**Tecnologías:** Java · Maven · Google Gson 2.14.0
 **Autora:** Sofía Rivero Perea
 
 ---
