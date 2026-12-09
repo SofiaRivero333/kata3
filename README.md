@@ -1,197 +1,125 @@
-# Kata 3: transformación y serialización de usuarios a JSON
+# Kata 3: consumo HTTP y serialización JSON
 
-**Autora:** Sofía Rivero Perea
-
----
+Autora: Sofía Rivero Perea
 
 ## 1. Objetivo de la entrega
 
-Leer un conjunto de usuarios desde una URL, interpretar el JSON de entrada, validar sus registros y transformarlos en objetos de dominio.
-El resultado se serializa como un documento JSON con una colección de usuarios y un bloque de metadatos calculados.
-La versión final corresponde a develp_third e incluye el total de usuarios y su edad media, redondeada a dos decimales.
-
----
+En esta kata consulto un servicio HTTP con Java, convierto su respuesta en objetos `User` con Gson y guardo un resultado propio en `users-output.json`. En la versión final incluyo los usuarios, su cantidad y la edad media redondeada a dos decimales.
 
 ## 2. Cómo compilar y ejecutar
 
-1. Clonar o descargar el repositorio y abrir su carpeta raíz en **IntelliJ IDEA** como proyecto **Maven**.
-2. Configurar un **JDK 21 o superior** y cargar las dependencias de `pom.xml` mediante **Load Maven Changes**.
-3. Para compilar, abrir el panel **Maven** y ejecutar **Lifecycle → compile**.
-4. Abrir `src/main/java/software/ulpgc/katas/Main.java` y ejecutar su método `main` mediante el **triángulo verde**.
-La ejecución normal necesita conexión a Internet.
-El resultado aparece en consola y se guarda en `users-output.json`, en la raíz del proyecto. Este archivo generado está incluido en `.gitignore`.
+1. Abro `pom.xml` en IntelliJ IDEA como proyecto Maven.
+2. Configuro el proyecto y Maven con JDK 27 y cargo las dependencias.
+3. En el panel Maven ejecuto Lifecycle → compile.
+4. Ejecuto `software.ulpgc.katas.Main` con el triángulo verde. Utilizo la raíz del proyecto como directorio de trabajo.
 
-### Datos de entrada
-https://gist.githubusercontent.com/THowland1/a527d341bf9d96542a7ddd7574f8fffe/raw/people.json
+Sin argumentos, el cliente consulta el servicio público y necesita Internet. También puedo indicar otra URL en Run → Edit Configurations → Program arguments.
 
-La entrada es una lista JSON con seis registros. De cada registro se utilizan los campos `name`, `gender` y `age`; los campos adicionales se ignoran.
-Al tratarse de JSON, no hay una fila de cabecera que omitir.
-Los archivos `users.json` y `users-expected.json` incluyen un ejemplo local de entrada y su salida esperada. `Main` utiliza la URL durante su ejecución normal.
+El resultado se muestra en consola y se guarda en `users-output.json`, que está excluido mediante `.gitignore`.
 
----
+Como alternativa a IntelliJ, el comando Maven para ejecutar el cliente es:
+
+```shell
+mvn compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=software.ulpgc.katas.Main
+```
 
 ## 3. Dependencias y versión de JDK
 
 | Tecnología | Uso |
 | --- | --- |
-| **JDK 21 o superior** | Compilar y ejecutar el proyecto, configurado para Java 21. |
-| **Maven** | Gestionar la compilación y las dependencias. |
-| **Google Gson 2.14.0** | Interpretar el JSON de entrada y generar el JSON de salida. |
-| **IntelliJ IDEA** | Entorno utilizado para desarrollar y ejecutar la práctica. |
+| JDK 27 | Compilar y ejecutar, de acuerdo con `pom.xml`. |
+| Maven | Gestionar la compilación y las dependencias. |
+| Gson 2.14.0 | Deserializar la respuesta y serializar el resultado. |
 
-Se ha elegido Gson porque permite trabajar con objetos y colecciones y gestionar el escape de comillas, barras invertidas y caracteres de control.
-Esto facilita la generación de JSON válido sin construirlo mediante concatenaciones manuales.
-La opción `setPrettyPrinting()` produce una salida con sangría para facilitar su lectura y revisión.
+`HttpClient` y el servidor local de pruebas forman parte del JDK y no necesitan dependencias adicionales.
 
----
+## 4. Estructura y clases principales
 
-## 4. Estructura de la entrega y clases principales
+El código está bajo `src/main/java/software/ulpgc/katas`. Incluyo `users.json` como entrada de ejemplo y `users-expected.json` como resultado esperado de R3.
 
-El código fuente está en `src/main/java`, bajo el paquete base `software.ulpgc.katas`.
-En la raíz se encuentran `pom.xml`, `.gitignore`, `README.md` y los ejemplos `users.json` y `users-expected.json`.
 | Clase o interfaz | Responsabilidad |
 | --- | --- |
-| **`model.User`** | Record que representa un usuario mediante nombre, género y edad. |
-| **`model.Gender`** | Enum que define los valores `male` y `female`. |
-| **`adapters.dtos.UserDto`** | Representación intermedia de los campos del JSON de entrada. |
-| **`ports.UserDeserializer`** | Interfaz que define la transformación de texto en una lista de usuarios. |
-| **`adapters.StreamTextReader`** | Convierte un `InputStream` en texto UTF-8, como apoyo para otros orígenes de entrada. |
-| **`adapters.JsonUserDeserializer`** | Interpreta la lista JSON, valida los datos y construye los objetos `User`. |
-| **`adapters.JsonUserSerializer`** | Genera la colección de usuarios y sus metadatos en un `OutputStream`. |
-| **`Main`** | Coordina la petición HTTP, la transformación y la escritura del resultado. |
+| `Main` | Configura la URL, hace el GET, comprueba el estado HTTP y coordina la salida. |
+| `model.User` y `model.Gender` | Representan los usuarios y su género. |
+| `adapters.dtos.UserDto` | Modela los campos que utilizo de la respuesta. |
+| `ports.UserDeserializer` | Define la conversión de texto en usuarios. |
+| `adapters.JsonUserDeserializer` | Lee el JSON con Gson, valida los registros y crea los usuarios. |
+| `adapters.JsonUserSerializer` | Calcula los metadatos y escribe el resultado con Gson en UTF-8. |
+| `adapters.StreamTextReader` | Convierte un `InputStream` en texto; no interviene en la consulta HTTP actual. |
+| `TestServer` | Servidor de pruebas situado en `src/test/java`, con respuestas controladas. |
 
-### Separación de responsabilidades
-La **lectura** se coordina en `Main`, que realiza la petición GET y comprueba el código HTTP 200.
-La **validación** está en `validate(...)` y en la conversión del género. Se comprueba que existan los campos obligatorios, que la edad no sea negativa y que el género pertenezca al enum.
-La **transformación** se realiza en `deserialize(UserDto user)`, donde se construye el objeto `User`.
-La **serialización** corresponde a `JsonUserSerializer`, que recibe los objetos ya transformados y calcula los metadatos.
-El deserializador recibe texto y el modelo no conoce su origen. El serializador utiliza un **`OutputStream`**, lo que permite reutilizarlo para escribir en:
+## 5. Servicio consultado y contrato
 
-- **Consola**, mediante `System.out`.
-- **Fichero**, mediante `FileOutputStream`.
+La URL predeterminada está en `DEFAULT_URL`, en `Main`:
 
----
+[Servicio de usuarios](https://gist.githubusercontent.com/THowland1/a527d341bf9d96542a7ddd7574f8fffe/raw/people.json)
 
-## 5. Vídeo explicativo
-https://www.youtube.com/watch?v=TEV8t9-RHgU&feature=youtu.be
-El vídeo muestra la entrada, la salida JSON, la transformación de registros, la separación de responsabilidades, un dataset vacío y la utilización de Gson.
-Las variaciones de develop_second y develop_third se describen en el siguiente apartado.
+Hago un GET y compruebo que la respuesta sea HTTP 200 antes de interpretar el cuerpo. Configuro 10 segundos para conectar y 20 segundos para la petición.
 
----
+Espero un array JSON con los campos `name`, `gender` y `age`. El nombre debe tener contenido, el género debe ser `male` o `female` y la edad debe ser un entero no negativo. Ignoro los campos adicionales.
 
-## 6. Repeticiones de la kata
+Por ejemplo, esta entrada:
 
-La kata se ha reconstruido tres veces, volviendo a crear las clases y manteniendo la misma estructura de lectura, validación, transformación y serialización.
-Las variaciones pequeñas se introdujeron en los metadatos.
-| Repetición | Rama de consulta | Variación |
-| --- | --- | --- |
-| **R1** | **`develop_one`** | Colección de usuarios y total de registros. |
-| **R2** | **`develop_second`** | Total y recuento por género mediante `byGender`. |
-| **R3** | **`develop_third`** | Total y edad media mediante `averageAge`, redondeada a dos decimales. |
+```json
+[{"name":"Prueba","gender":"female","age":20}]
+```
 
-El desarrollo se realizó en **`develop`**.
-Las ramas de consulta apuntan al **commit final de cada repetición**.
-La rama **`master`** contiene la **versión final develop_third** y su documentación.
-
----
-
-## 7. Evidencias de verificación o pruebas realizadas
-
-El vídeo muestra la ejecución con seis usuarios, la revisión de la salida JSON y una prueba de lista vacía con total igual a cero.
-
-### 7.1. Salida del programa en R3
-
-Los seis usuarios tienen edades **39, 24, 39, 34, 35 y 35**. La suma es 206 y la media redondeada es 34.33.
-Para verificar la versión final, se compara el contenido de **`users-output.json`** con **`users-expected.json`**, cuyo resultado esperado es:
+produce:
 
 ```json
 {
   "users": [
-    {
-      "name": "Allen Mendez",
-      "gender": "male",
-      "age": 39
-    },
-    {
-      "name": "Cook Malone",
-      "gender": "male",
-      "age": 24
-    },
-    {
-      "name": "Thornton Wells",
-      "gender": "male",
-      "age": 39
-    },
-    {
-      "name": "Solis Stephens",
-      "gender": "male",
-      "age": 34
-    },
-    {
-      "name": "Sherrie Walters",
-      "gender": "female",
-      "age": 35
-    },
-    {
-      "name": "Tricia Mcdowell",
-      "gender": "female",
-      "age": 35
-    }
+    {"name":"Prueba","gender":"female","age":20}
   ],
   "metadata": {
-    "total": 6,
-    "averageAge": 34.33
+    "total": 1,
+    "averageAge": 20.0
   }
 }
 ```
 
-### 7.2. Dataset vacío
-Para simular una entrada vacía, se sustituye temporalmente la asignación del texto de entrada por:
-```java
-String json = "[]";
-```
-La ejecución debe finalizar correctamente y generar:
+## 6. Vídeo explicativo
 
-```json
-{
-  "users": [],
-  "metadata": {
-    "total": 0,
-    "averageAge": 0.0
-  }
-}
-```
+[Ver vídeo explicativo](https://youtu.be/TEV8t9-RHgU)
 
-### 7.3. Registro incompleto
+El vídeo dura 5 minutos y 27 segundos. Corresponde a R1. Las correcciones posteriores se reflejan en la versión actual del código y en las comprobaciones del apartado 8.
 
-Para comprobar un registro sin edad se utiliza temporalmente:
-```java
-String json = "[{\"name\":\"Prueba\",\"gender\":\"female\"}]";
-```
-**Resultado esperado:**
+## 7. Repeticiones de la kata
+
+He reconstruido el cliente tres veces, manteniendo el servicio y el flujo de consulta, deserialización y salida JSON. He cambiado los metadatos en cada repetición.
+
+| Repetición | Código de consulta | Variación |
+| --- | --- | --- |
+| R1 | [253fafa](https://github.com/SofiaRivero333/kata3/tree/253fafae000c3d3f1cc063502fa3a809e8ee23df) | Total de usuarios. |
+| R2 | [6a3d79e](https://github.com/SofiaRivero333/kata3/tree/6a3d79e2b02c8711d85981a0e4b6d7b871122539) | Total y recuento por género. |
+| R3 | [a54f0e1](https://github.com/SofiaRivero333/kata3/tree/a54f0e1b3254623ba1bd656b88d3d223c706c257) | Total y edad media. |
+
+Estos enlaces apuntan a commits concretos. `master` contiene la versión final con sus correcciones y documentación.
+
+## 8. Verificación
+
+Para repetir las comprobaciones sin depender del servicio público, ejecuto `TestServer` desde IntelliJ y lo dejo en marcha.
+
+Utilizo la raíz del proyecto como directorio de trabajo en las configuraciones de `TestServer` y `Main`. Para compilar también el código de pruebas, ejecuto Maven → Lifecycle → test-compile.
+
+En la configuración de `Main`, cambio Program arguments según la prueba:
+
+| Argumento | Resultado esperado |
+| --- | --- |
+| `http://localhost:8081/users` | Seis usuarios, total 6 y media 34.33. |
+| `http://localhost:8081/http-error` | `Error: El servicio respondió con HTTP 503.` |
+| `http://localhost:8081/invalid-json` | `Error: JSON invalido: comprueba su formato.` |
+| `http://localhost:8081/empty-body` | `Error: JSON invalido: la respuesta esta vacia.` |
+| `http://localhost:8081/empty-list` | Lista vacía, total 0 y media 0.0. |
+| `http://localhost:8081/slow` | `Error: el servicio no respondió a tiempo.` tras unos 20 segundos. |
+
+Con `/users`, comparo el contenido de `users-output.json` con `users-expected.json`. La sangría y el orden de las propiedades no afectan al resultado.
+
+Para probar el fallo de conexión, detengo `TestServer` y ejecuto `Main` con `http://localhost:8081/users`. Debe mostrar:
 
 ```text
-Error: Registro 1 invalido: falta la edad.
+Error: no se pudo conectar con el servicio.
 ```
 
-### 7.4. JSON mal formado
-
-Para comprobar una entrada con sintaxis incorrecta se utiliza:
-
-```java
-String json = "[";
-```
-
-**Resultado esperado:**
-
-```text
-Error: JSON invalido: comprueba su formato.
-```
-
-Al terminar estas comprobaciones se restaura:
-
-```java
-String json = response.body();
-```
-
+Al terminar, borro Program arguments para volver a consultar el servicio público.
 Después se ejecuta de nuevo para dejar generada la salida normal de seis usuarios.
