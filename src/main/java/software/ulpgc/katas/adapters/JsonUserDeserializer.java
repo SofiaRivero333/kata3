@@ -22,14 +22,13 @@ public class JsonUserDeserializer implements UserDeserializer {
     @Override
     public List<User> deserialize(String json) {
         if (json == null || json.isBlank()) {
-            return List.of();
+            throw new IllegalArgumentException(
+                    "JSON invalido: la respuesta esta vacia."
+            );
         }
 
         try {
-            JsonElement root = gson.fromJson(
-                    json,
-                    JsonElement.class
-            );
+            JsonElement root = gson.fromJson(json, JsonElement.class);
 
             if (root == null || !root.isJsonArray()) {
                 throw new IllegalArgumentException(
@@ -67,9 +66,7 @@ public class JsonUserDeserializer implements UserDeserializer {
     }
 
     private User deserialize(JsonElement item) {
-        return deserialize(
-                gson.fromJson(item, UserDto.class)
-        );
+        return deserialize(gson.fromJson(item, UserDto.class));
     }
 
     private User deserialize(UserDto user) {
